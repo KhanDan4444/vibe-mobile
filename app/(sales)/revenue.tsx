@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { fetchSalesSummary } from '@/src/api/sales';
 import { useAuth } from '@/src/auth/AuthContext';
@@ -11,10 +11,10 @@ import { DateField } from '@/src/components/DateField';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FilterChip } from '@/src/components/FilterChip';
 import { LoadError } from '@/src/components/LoadError';
-import { MetricStatCard } from '@/src/components/MetricStatCard';
 import { PageSkeleton } from '@/src/components/Skeleton';
 import { ResponsiveContent } from '@/src/components/ResponsiveContent';
 import { SalesGymCard } from '@/src/components/SalesGymCard';
+import { SalesPeriodHero } from '@/src/components/SalesPeriodHero';
 import { SearchField } from '@/src/components/SearchField';
 import { TabScreenFrame } from '@/src/components/TabScreenFrame';
 import { useTheme } from '@/src/context/PreferencesContext';
@@ -47,7 +47,7 @@ export default function SalesRevenue() {
   const router = useRouter();
   const { token } = useAuth();
   const { colors: c } = useTheme();
-  const { statCardLayoutStyle, pagePadding } = useResponsiveLayout();
+  const { pagePadding } = useResponsiveLayout();
   const [preset, setPreset] = useState<Preset>('this_month');
   const [custom, setCustom] = useState(false);
   const [customFrom, setCustomFrom] = useState('');
@@ -80,11 +80,21 @@ export default function SalesRevenue() {
     ? Number(data?.firstPayment || 0)
     : Number(data?.periodFirstPayment || 0) + Number(data?.periodLaterPayment || 0);
   const signup = allTime ? Number(data?.firstCommission || 0) : Number(data?.periodFirstCommission || 0);
+  const renewalEarned = allTime
+    ? Number(data?.monthlyCommission || 0)
+    : Number(data?.periodMonthlyCommission || 0);
+  const earned = signup + renewalEarned;
   const renewalRate = data?.monthlyCommissionPercent;
   const nextMissing = renewalRate == null;
-  const third = allTime
-    ? (nextMissing ? null : Number(data?.nextRenewal || 0))
-    : Number(data?.periodMonthlyCommission || 0);
+  const nextRenewal = nextMissing ? null : Number(data?.nextRenewal || 0);
+  const periodLabelKey = custom
+    ? 'revenue.customRange'
+    : [...QUICK_PERIODS, ...MORE_PERIODS].find((period) => period.id === preset)?.labelKey;
+  const moreLabelKey = custom
+    ? 'revenue.customRange'
+    : MORE_PERIODS.some((period) => period.id === preset)
+      ? [...MORE_PERIODS].find((period) => period.id === preset)?.labelKey
+      : 'revenue.periodMore';
   const fromBounds = boundsForCustomRangeFrom(customTo);
   const toBounds = boundsForCustomRangeTo(customFrom);
   const pickPreset = (next: Preset) => {
@@ -110,7 +120,57 @@ export default function SalesRevenue() {
           }
         >
           <ResponsiveContent>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>
+            {waitingForDates ? (
+              <>
+                <View style={styles.chips}>
+                  {QUICK_PERIODS.map((period) => (
+                    <FilterChip
+                      key={period.id}
+                      label={t(period.labelKey)}
+                      selected={!custom && preset === period.id}
+                      onPress={() => pickPreset(period.id)}
+                    />
+                  ))}
+                  <FilterChip
+                    label={t(moreLabelKey || 'revenue.periodMore')}
+                    selected={moreActive}
+                    onPress={() => setMoreOpen(true)}
+                  />
+                </View>
+                <View style={styles.dates}>
+                  <View style={{ width: 132 }}>
+                    <DateField value={customFrom} onChange={setCustomFrom} maximumDate={fromBounds.maximumDate} />
+                  </View>
+                  <Text style={{ fontSize: 14, color: c.muted }}>{t('common.to')}</Text>
+                  <View style={{ width: 132 }}>
+                    <DateField
+                      value={customTo}
+                      onChange={setCustomTo}
+                      minimumDate={toBounds.minimumDate}
+                      maximumDate={toBounds.maximumDate}
+                    />
+                  </View>
+                </View>
+                <EmptyState icon="calendar-outline" tone="quiet" title={t('sales.chooseDates')} />
+              </>
+            ) : (
+            <>
+            <SalesPeriodHero
+              label={t(periodLabelKey || 'sales.thisMonth')}
+              total={earned}
+              meta={`${t('sales.paidToNiku')} · ${formatEtb(paid)}`}
+              metaEmphasis
+              columns={[
+                { key: 'signup', label: t('sales.signupCut'), amount: signup },
+                { key: 'renewal', label: t('sales.renewalCut'), amount: renewalEarned },
+              ]}
+              footnote={allTime
+                ? (nextMissing
+                  ? t('sales.nextRenewalNotEarned')
+                  : `${t('sales.nextRenewal')} · ${formatEtb(nextRenewal ?? 0)}. ${t('sales.nextRenewalHint', { percent: Number(renewalRate) })}`)
+                : undefined}
+            />
+            <View style={styles.chips}>
               {QUICK_PERIODS.map((period) => (
                 <FilterChip
                   key={period.id}
@@ -120,13 +180,13 @@ export default function SalesRevenue() {
                 />
               ))}
               <FilterChip
-                label={t('revenue.periodMore')}
+                label={t(moreLabelKey || 'revenue.periodMore')}
                 selected={moreActive}
                 onPress={() => setMoreOpen(true)}
               />
-            </ScrollView>
+            </View>
             {custom ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <View style={styles.dates}>
                 <View style={{ width: 132 }}>
                   <DateField value={customFrom} onChange={setCustomFrom} maximumDate={fromBounds.maximumDate} />
                 </View>
@@ -141,26 +201,6 @@ export default function SalesRevenue() {
                 </View>
               </View>
             ) : null}
-            {waitingForDates ? (
-              <EmptyState icon="calendar-outline" tone="quiet" title={t('sales.chooseDates')} />
-            ) : (
-            <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-              <MetricStatCard layoutStyle={statCardLayoutStyle} label={t('sales.paidToNiku')} value={formatEtb(paid)} icon="wallet-outline" accent={c.accentText} />
-              <MetricStatCard layoutStyle={statCardLayoutStyle} label={t('sales.signupCut')} value={formatEtb(signup)} icon="cash-outline" accent={c.accentText} />
-              <MetricStatCard
-                layoutStyle={statCardLayoutStyle}
-                label={allTime ? t('sales.nextRenewal') : t('sales.renewalCut')}
-                value={third == null ? '—' : formatEtb(third)}
-                caption={allTime
-                  ? (nextMissing
-                    ? t('sales.nextRenewalNotEarned')
-                    : t('sales.nextRenewalHint', { percent: Number(renewalRate) }))
-                  : undefined}
-                icon="repeat-outline"
-                accent={c.accentText}
-              />
-            </View>
             <SearchField value={query} onChangeText={setQuery} placeholder={t('sales.search')} style={{ marginBottom: 12 }} />
             {gyms.length === 0 ? (
               <EmptyState
@@ -179,7 +219,17 @@ export default function SalesRevenue() {
                   key={gym.id}
                   gym={gym}
                   mode={allTime ? 'all' : 'period'}
-                  onPress={() => router.push(`/sales-gym/${gym.id}` as Href)}
+                  compact
+                  onPress={() => router.push({
+                    pathname: '/sales-gym/[id]',
+                    params: {
+                      id: String(gym.id),
+                      scope: allTime ? 'all' : 'period',
+                      preset: custom ? '' : preset,
+                      from: custom ? customFrom : '',
+                      to: custom ? customTo : '',
+                    },
+                  } as Href)}
                 />
               ))
             )}
@@ -212,3 +262,8 @@ export default function SalesRevenue() {
     </TabScreenFrame>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  dates: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+});

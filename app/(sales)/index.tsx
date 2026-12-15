@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { fetchSalesSummary, type SalesGym } from '@/src/api/sales';
 import { useAuth } from '@/src/auth/AuthContext';
@@ -9,15 +9,14 @@ import { AppText as Text } from '@/src/components/AppText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FilterChip } from '@/src/components/FilterChip';
 import { LoadError } from '@/src/components/LoadError';
-import { MetricStatCard } from '@/src/components/MetricStatCard';
 import { PageSkeleton } from '@/src/components/Skeleton';
 import { ResponsiveContent } from '@/src/components/ResponsiveContent';
 import { SalesGymCard } from '@/src/components/SalesGymCard';
+import { SalesPeriodHero } from '@/src/components/SalesPeriodHero';
 import { SearchField } from '@/src/components/SearchField';
 import { TabScreenFrame } from '@/src/components/TabScreenFrame';
 import { useTheme } from '@/src/context/PreferencesContext';
 import { useResponsiveLayout } from '@/src/hooks/useResponsiveLayout';
-import { formatEtb } from '@/src/utils/formatMoney';
 import { pullRefreshing, useQueryScreenLoading } from '@/src/query/useQueryScreenLoading';
 
 type Bucket = 'all' | 'trial' | 'active' | 'due_soon' | 'expired';
@@ -27,7 +26,7 @@ export default function SalesDashboard() {
   const router = useRouter();
   const { token } = useAuth();
   const { colors: c } = useTheme();
-  const { statCardLayoutStyle, pagePadding } = useResponsiveLayout();
+  const { pagePadding } = useResponsiveLayout();
   const [query, setQuery] = useState('');
   const [bucket, setBucket] = useState<Bucket>('all');
   const [picked, setPicked] = useState(false);
@@ -66,12 +65,14 @@ export default function SalesDashboard() {
           signup: Number(data.commissionPercent),
           renewal: Number(data.monthlyCommissionPercent),
         });
-  const signupHint = data?.commissionPercent == null
-    ? t('sales.rateUnset')
-    : t('sales.percentOf', { percent: Number(data.commissionPercent), amount: formatEtb(Number(data.firstPayment || 0)) });
-  const renewalHint = data?.monthlyCommissionPercent == null
-    ? t('sales.rateUnset')
-    : t('sales.percentOf', { percent: Number(data.monthlyCommissionPercent), amount: formatEtb(Number(data.laterPayment || 0)) });
+  const monthCut = Number(data?.commissionThisMonth || 0);
+  const monthSignup = Number(data?.firstCommissionThisMonth || 0);
+  const monthRenewal = Number(data?.monthlyCommissionThisMonth || 0);
+  const gymCount = data?.gymCount ?? 0;
+  const chooseBucket = (next: Bucket) => {
+    setPicked(true);
+    setBucket(next);
+  };
 
   return (
     <TabScreenFrame>
@@ -91,30 +92,23 @@ export default function SalesDashboard() {
           }
         >
           <ResponsiveContent>
-            <Text style={{ color: c.muted, fontSize: 14, marginBottom: 14 }}>{subtitle}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-              <MetricStatCard layoutStyle={statCardLayoutStyle} label={t('sales.gyms')} value={data?.gymCount ?? 0} icon="business-outline" accent={c.accentText} />
-              <MetricStatCard layoutStyle={statCardLayoutStyle} label={t('sales.signupCut')} value={formatEtb(Number(data?.firstCommission || 0))} caption={signupHint} icon="cash-outline" accent={c.accentText} />
-              <MetricStatCard layoutStyle={statCardLayoutStyle} label={t('sales.renewalCut')} value={formatEtb(Number(data?.monthlyCommission || 0))} caption={renewalHint} icon="repeat-outline" accent={c.accentText} />
-              <MetricStatCard
-                layoutStyle={statCardLayoutStyle}
-                label={t('sales.thisMonth')}
-                value={formatEtb(Number(data?.commissionThisMonth || 0))}
-                caption={t('sales.monthHint', {
-                  signup: formatEtb(Number(data?.firstCommissionThisMonth || 0)),
-                  renewal: formatEtb(Number(data?.monthlyCommissionThisMonth || 0)),
-                })}
-                icon="calendar-outline"
-                accent={c.accentText}
-              />
+            <Text style={[styles.subtitle, { color: c.muted }]}>{subtitle}</Text>
+            <SalesPeriodHero
+              label={t('sales.thisMonth')}
+              total={monthCut}
+              meta={t('sales.gymCount', { count: gymCount })}
+              columns={[
+                { key: 'signup', label: t('sales.signupCut'), amount: monthSignup },
+                { key: 'renewal', label: t('sales.renewalCut'), amount: monthRenewal },
+              ]}
+            />
+            <View style={styles.chips}>
+              <FilterChip label={t('sales.all')} count={data?.gyms.length ?? 0} selected={bucket === 'all'} onPress={() => chooseBucket('all')} />
+              <FilterChip label={t('sales.onTrial')} count={data?.counts.trial ?? 0} selected={bucket === 'trial'} onPress={() => chooseBucket('trial')} />
+              <FilterChip label={t('sales.active')} count={data?.counts.active ?? 0} selected={bucket === 'active'} onPress={() => chooseBucket('active')} />
+              <FilterChip label={t('sales.dueSoon')} count={data?.counts.dueSoon ?? 0} selected={bucket === 'due_soon'} onPress={() => chooseBucket('due_soon')} />
+              <FilterChip label={t('sales.expired')} count={data?.counts.expired ?? 0} selected={bucket === 'expired'} onPress={() => chooseBucket('expired')} />
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
-              <FilterChip label={t('sales.all')} count={data?.gyms.length ?? 0} selected={bucket === 'all'} onPress={() => setBucket('all')} />
-              <FilterChip label={t('sales.onTrial')} count={data?.counts.trial ?? 0} selected={bucket === 'trial'} onPress={() => setBucket('trial')} />
-              <FilterChip label={t('sales.active')} count={data?.counts.active ?? 0} selected={bucket === 'active'} onPress={() => setBucket('active')} />
-              <FilterChip label={t('sales.dueSoon')} count={data?.counts.dueSoon ?? 0} selected={bucket === 'due_soon'} onPress={() => setBucket('due_soon')} />
-              <FilterChip label={t('sales.expired')} count={data?.counts.expired ?? 0} selected={bucket === 'expired'} onPress={() => setBucket('expired')} />
-            </ScrollView>
             <SearchField value={query} onChangeText={setQuery} placeholder={t('sales.search')} style={{ marginBottom: 12 }} />
             {data?.gyms.length === 0 ? (
               <EmptyState icon="business-outline" title={t('sales.noGyms')} body={t('sales.noGymsBody')} actionLabel={t('sales.registerGym')} onAction={() => router.push('/(sales)/register' as Href)} />
@@ -133,3 +127,8 @@ export default function SalesDashboard() {
     </TabScreenFrame>
   );
 }
+
+const styles = StyleSheet.create({
+  subtitle: { fontSize: 14, marginBottom: 14 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+});

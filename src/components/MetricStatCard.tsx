@@ -16,6 +16,13 @@ type Props = {
   /** Optional line under the label (e.g. period). */
   caption?: string;
   captionColor?: string;
+  /** Caption lines before ellipsis. Default 1. */
+  captionLines?: number;
+  /**
+   * Raw amount behind a formatted value such as "3,000 ETB".
+   * Quiet styling uses this, because Number("3,000 ETB") is not a number.
+   */
+  amount?: number;
   /** Optional status icon (top-right), sized for dense metric tiles. */
   icon?: keyof typeof Ionicons.glyphMap;
   layoutStyle?: StyleProp<ViewStyle>;
@@ -35,6 +42,8 @@ export function MetricStatCard({
   tone = 'neutral',
   caption,
   captionColor,
+  captionLines = 1,
+  amount,
   icon,
   layoutStyle,
   onPress,
@@ -42,7 +51,7 @@ export function MetricStatCard({
 }: Props) {
   const { colors: c } = useTheme();
   const cardMinHeight = scaleMinHeight(76);
-  const count = Number(value) || 0;
+  const count = amount != null ? (Number(amount) || 0) : (Number(value) || 0);
   const hot = tone === 'attention' && count > 0 && Boolean(accent);
   const quiet = count === 0;
   const valueColor = quiet
@@ -106,7 +115,7 @@ export function MetricStatCard({
       {caption ? (
         <Text
           style={[styles.caption, { color: captionColor ?? c.success, textAlign: alignText }]}
-          numberOfLines={1}
+          numberOfLines={captionLines}
         >
           {caption}
         </Text>
@@ -145,5 +154,5 @@ const styles = {
     letterSpacing: -0.6,
   },
   label: { marginTop: 4, fontSize: 12 },
-  caption: { marginTop: 1, fontSize: 10, fontWeight: '500' as const },
+  caption: { marginTop: 4, fontSize: 12, fontWeight: '500' as const },
 };
