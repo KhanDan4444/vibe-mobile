@@ -9,11 +9,13 @@ import { useNotificationInbox } from '@/src/notifications/NotificationInboxConte
 import { initialsFrom } from '@/src/utils/userDisplay';
 import { avatarTextProps, badgeTextProps } from '@/src/theme/typography';
 import { useAuth } from '@/src/auth/AuthContext';
+import { isSales } from '@/src/utils/roles';
 
 /** Bell + profile avatar for the top-right header (matches web). */
 export function AppHeaderRight({ leading }: { leading?: React.ReactNode }) {
   const router = useRouter();
   const { user } = useAuth();
+  const salesUser = isSales(user?.role);
   const { unread } = useNotificationInbox();
   const { colors: c } = useTheme();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -22,6 +24,7 @@ export function AppHeaderRight({ leading }: { leading?: React.ReactNode }) {
     <>
       <View style={styles.row}>
         {leading}
+        {salesUser ? null : (
         <Pressable style={styles.bellBtn} onPress={() => setNotificationsOpen(true)}>
           <Ionicons name="notifications-outline" size={24} color={c.muted} />
           {unread > 0 ? (
@@ -30,6 +33,7 @@ export function AppHeaderRight({ leading }: { leading?: React.ReactNode }) {
             </View>
           ) : null}
         </Pressable>
+        )}
         <Pressable style={styles.avatarBtn} onPress={() => router.push('/account')}>
           <View style={[styles.avatar, { backgroundColor: c.accent }]}>
             <Text {...avatarTextProps} style={styles.avatarText}>

@@ -24,7 +24,7 @@ import { springs, timings } from '@/src/theme/motion';
 import { radiusMd, radiusSm, type AppTheme } from '@/src/theme/tokens';
 import { listPrimaryTextProps, scaleMinHeight, avatarTextProps } from '@/src/theme/typography';
 import { initialsFrom, roleSubtitleKey } from '@/src/utils/userDisplay';
-import { hasGymPortalAccess, isGymOwner } from '@/src/utils/roles';
+import { hasGymPortalAccess, isGymOwner, isSales } from '@/src/utils/roles';
 import { statusWashOpaque } from '@/src/utils/statusWash';
 import { formatLicensePlanBadge } from '@/src/utils/formatLicensePlanBadge';
 import { TRIAL_DAYS_LEFT_URGENCY } from '@/src/utils/trialProgress';
@@ -284,7 +284,7 @@ export default function AccountScreen() {
   const owner = isGymOwner(user?.role);
   const [langOpen, setLangOpen] = useState(false);
 
-  if (!user || !hasGymPortalAccess(user.role)) {
+  if (!user || !(hasGymPortalAccess(user.role) || isSales(user.role))) {
     return <Redirect href="/login" />;
   }
 

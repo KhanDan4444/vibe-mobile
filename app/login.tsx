@@ -17,7 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText as Text, AppTextInput as TextInput } from '@/src/components/AppText';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/AuthContext';
 import { AuthFormEnter } from '@/src/components/AuthFormEnter';
@@ -32,7 +32,7 @@ import { springs } from '@/src/theme/motion';
 import { radiusMd } from '@/src/theme/tokens';
 import { scaleLineHeight, scaleMinHeight } from '@/src/theme/typography';
 import { userFacingApiMessage } from '@/src/utils/apiErrorMessage';
-import { hasGymPortalAccess, isPlatformAdmin } from '@/src/utils/roles';
+import { hasGymPortalAccess, isPlatformAdmin, isSales } from '@/src/utils/roles';
 import { API_BASE_URL } from '@/src/config/api';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -101,6 +101,10 @@ export default function LoginScreen() {
       if (isPlatformAdmin(user.role)) {
         await logout();
         setError(t('auth.adminBlocked'));
+        return;
+      }
+      if (isSales(user.role)) {
+        router.replace('/(sales)' as Href);
         return;
       }
       if (!hasGymPortalAccess(user.role)) {

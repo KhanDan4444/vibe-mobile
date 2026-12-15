@@ -2,6 +2,10 @@ export function isPlatformAdmin(role?: string | null) {
   return role === 'Platform Admin' || role === 'Admin';
 }
 
+export function isSales(role?: string | null) {
+  return role === 'Sales';
+}
+
 export function isGymOwner(role?: string | null) {
   return role === 'Gym Owner' || role === 'owner';
 }

@@ -152,6 +152,8 @@ function RootNavigator() {
           <Stack.Screen name="forgot-password" />
           <Stack.Screen name="register-gym" />
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(sales)" />
+          <Stack.Screen name="sales-gym/[id]" options={{ ...stackScreen, title: t('sales.paymentHistory') }} />
           <Stack.Screen name="account" options={{ ...stackScreen, title: t('screens.account') }} />
           <Stack.Screen name="member/[id]" options={{ ...stackScreen, title: t('screens.member') }} />
           <Stack.Screen name="enroll" options={{ ...stackScreen, title: t('screens.enroll') }} />

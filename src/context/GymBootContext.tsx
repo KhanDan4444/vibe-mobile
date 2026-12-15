@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/AuthContext';
+import { isSales } from '@/src/utils/roles';
 import { fetchDashboard } from '@/src/api/dashboard';
 import { ApiError } from '@/src/api/client';
 import { settleMinBusy } from '@/src/utils/minBusy';
@@ -22,7 +23,8 @@ function bootErrorFromQuery(error: unknown): Error | null {
 }
 
 export function GymBootProvider({ children }: { children: React.ReactNode }) {
-  const { token, logout } = useAuth();
+  const { token, logout, user } = useAuth();
+  const salesUser = isSales(user?.role);
   const [retrying, setRetrying] = useState(false);
   /** Keep the last boot error visible while a retry is in flight (query may clear error briefly). */
   const [heldError, setHeldError] = useState<Error | null>(null);
@@ -30,7 +32,7 @@ export function GymBootProvider({ children }: { children: React.ReactNode }) {
   const bootQuery = useQuery({
     queryKey: ['gym-boot', token],
     queryFn: () => fetchDashboard(token!, 'all'),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && !salesUser,
     retry: false,
     staleTime: 1000 * 60,
   });

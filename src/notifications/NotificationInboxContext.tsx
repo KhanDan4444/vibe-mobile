@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/AuthContext';
+import { isSales } from '@/src/utils/roles';
 import { dismissNotificationIds, fetchDashboard, markNotificationIdsRead } from '@/src/api/dashboard';
 import { useBranchScope } from '@/src/context/BranchContext';
 import {
@@ -55,7 +56,7 @@ export function NotificationInboxProvider({ children }: { children: React.ReactN
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', branchKey],
     queryFn: () => fetchDashboard(token!, selectedBranchId),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && !isSales(user?.role),
     staleTime: 60_000,
   });
 

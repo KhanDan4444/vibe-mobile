@@ -20,7 +20,7 @@ import {
   validatePasswordChange,
   type PasswordChangeErrors,
 } from '@/src/utils/passwordValidation';
-import { hasGymPortalAccess } from '@/src/utils/roles';
+import { hasGymPortalAccess, isSales } from '@/src/utils/roles';
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
@@ -41,7 +41,7 @@ export default function ChangePasswordScreen() {
   const [showLengthRule, setShowLengthRule] = useState(false);
   const [showMatchRule, setShowMatchRule] = useState(false);
   const [done, setDone] = useState(false);
-  const canChangePassword = Boolean(user && hasGymPortalAccess(user.role));
+  const canChangePassword = Boolean(user && (hasGymPortalAccess(user.role) || isSales(user.role)));
 
   const lengthOk = newPassword.length >= MIN_PASSWORD_LENGTH;
   const matchOk = confirmPassword.length > 0 && newPassword === confirmPassword;

@@ -13,6 +13,7 @@ import { rememberOfflineQueueGym, retainOfflineQueueForGym } from '@/src/offline
 import { clearSessionCache } from '@/src/query/clearSessionCache';
 import type { AuthUser, LoginResponse } from '@/src/types/api';
 import { isTokenExpired, userFromToken } from '@/src/utils/jwt';
+import { isPlatformAdmin, isSales } from '@/src/utils/roles';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -102,13 +103,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         const restored = userFromToken(stored);
-        if (!restored || cancelled) {
+        if (!restored || cancelled || isPlatformAdmin(restored.role)) {
           await clearStoredToken();
           await clearStoredGymName();
           return;
         }
         setToken(stored);
         setUser(restored as AuthUser);
+        if (isSales(restored.role)) return;
         const storedGymName = await getStoredGymName();
         if (storedGymName) setGymName(storedGymName);
         try {
