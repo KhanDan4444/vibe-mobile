@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { fetchSalesSummary } from '@/src/api/sales';
@@ -101,6 +101,55 @@ export default function SalesRevenue() {
     setCustom(false);
     setPreset(next);
   };
+  const chipScrollRef = useRef<ScrollView>(null);
+  const chipX = useRef<Record<string, number>>({});
+  const selectedChip = moreActive ? 'more' : preset;
+
+  useEffect(() => {
+    const x = chipX.current[selectedChip];
+    if (x == null) return;
+    const frame = requestAnimationFrame(() => {
+      chipScrollRef.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedChip]);
+
+  const periodChips = (
+    <ScrollView
+      ref={chipScrollRef}
+      horizontal
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator={false}
+      style={[styles.chipScroll, { marginHorizontal: -pagePadding }]}
+      contentContainerStyle={[styles.chipRow, { paddingHorizontal: pagePadding }]}
+    >
+      {QUICK_PERIODS.map((period) => (
+        <View
+          key={period.id}
+          onLayout={(event) => {
+            chipX.current[period.id] = event.nativeEvent.layout.x;
+          }}
+        >
+          <FilterChip
+            label={t(period.labelKey)}
+            selected={!custom && preset === period.id}
+            onPress={() => pickPreset(period.id)}
+          />
+        </View>
+      ))}
+      <View
+        onLayout={(event) => {
+          chipX.current.more = event.nativeEvent.layout.x;
+        }}
+      >
+        <FilterChip
+          label={t(moreLabelKey || 'revenue.periodMore')}
+          selected={moreActive}
+          onPress={() => setMoreOpen(true)}
+        />
+      </View>
+    </ScrollView>
+  );
 
   return (
     <TabScreenFrame>
@@ -122,21 +171,7 @@ export default function SalesRevenue() {
           <ResponsiveContent>
             {waitingForDates ? (
               <>
-                <View style={styles.chips}>
-                  {QUICK_PERIODS.map((period) => (
-                    <FilterChip
-                      key={period.id}
-                      label={t(period.labelKey)}
-                      selected={!custom && preset === period.id}
-                      onPress={() => pickPreset(period.id)}
-                    />
-                  ))}
-                  <FilterChip
-                    label={t(moreLabelKey || 'revenue.periodMore')}
-                    selected={moreActive}
-                    onPress={() => setMoreOpen(true)}
-                  />
-                </View>
+                {periodChips}
                 <View style={styles.dates}>
                   <View style={{ width: 132 }}>
                     <DateField value={customFrom} onChange={setCustomFrom} maximumDate={fromBounds.maximumDate} />
@@ -170,21 +205,7 @@ export default function SalesRevenue() {
                   : `${t('sales.nextRenewal')} · ${formatEtb(nextRenewal ?? 0)}. ${t('sales.nextRenewalHint', { percent: Number(renewalRate) })}`)
                 : undefined}
             />
-            <View style={styles.chips}>
-              {QUICK_PERIODS.map((period) => (
-                <FilterChip
-                  key={period.id}
-                  label={t(period.labelKey)}
-                  selected={!custom && preset === period.id}
-                  onPress={() => pickPreset(period.id)}
-                />
-              ))}
-              <FilterChip
-                label={t(moreLabelKey || 'revenue.periodMore')}
-                selected={moreActive}
-                onPress={() => setMoreOpen(true)}
-              />
-            </View>
+            {periodChips}
             {custom ? (
               <View style={styles.dates}>
                 <View style={{ width: 132 }}>
@@ -264,6 +285,7 @@ export default function SalesRevenue() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  chipScroll: { flexGrow: 0, marginBottom: 14 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dates: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
 });

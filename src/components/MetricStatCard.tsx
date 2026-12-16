@@ -26,6 +26,8 @@ type Props = {
   /** Optional status icon (top-right), sized for dense metric tiles. */
   icon?: keyof typeof Ionicons.glyphMap;
   layoutStyle?: StyleProp<ViewStyle>;
+  /** Draws the accent edge when this tile is the active filter. */
+  selected?: boolean;
   onPress?: () => void;
   /** Center content (reports grid). Default is start-aligned like dashboard. */
   align?: 'start' | 'center';
@@ -46,6 +48,7 @@ export function MetricStatCard({
   amount,
   icon,
   layoutStyle,
+  selected = false,
   onPress,
   align = 'start',
 }: Props) {
@@ -82,6 +85,7 @@ export function MetricStatCard({
               borderColor: statusWashOpaque(accent, c.cardEdge, 0.35),
             }
           : null,
+        selected ? { borderColor: accent || c.accentText, borderWidth: 1.5 } : null,
       ]}
     >
       {showIcon ? (
