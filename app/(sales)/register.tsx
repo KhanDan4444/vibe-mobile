@@ -130,6 +130,7 @@ export default function SalesRegister() {
   const steps = useMemo(
     () => [
       { id: 'gym', label: t('sales.stepGym') },
+      { id: 'sign-in', label: t('sales.stepSignIn') },
       { id: 'plan', label: t('sales.stepPlan') },
       { id: 'payment', label: t('sales.stepPayment') },
     ],
@@ -163,14 +164,18 @@ export default function SalesRegister() {
       if (!gymName.trim()) next.gymName = t('sales.fieldRequired');
       if (!city.trim()) next.city = t('sales.fieldRequired');
       if (!ownerName.trim()) next.ownerName = t('sales.fieldRequired');
+      return applyErrors(['gymName', 'city', 'ownerName'], next);
+    }
+    if (current === 2) {
+      const next: Record<string, string> = {};
       if (email.trim() && !EMAIL_OK.test(email.trim())) next.email = t('forms.emailInvalid');
       if (!normalizeEthiopianPhone(phone)) next.phone = t('sales.phoneInvalid');
       if (!/^[a-z0-9._]{3,30}$/.test(username.trim().toLowerCase())) next.username = t('sales.usernameMin');
       if (password.length < 8) next.password = t('sales.passwordMin');
       if (password !== confirm) next.confirm = t('sales.passwordMismatch');
-      return applyErrors(['gymName', 'city', 'ownerName', 'email', 'phone', 'username', 'password', 'confirm'], next);
+      return applyErrors(['email', 'phone', 'username', 'password', 'confirm'], next);
     }
-    if (current === 2) {
+    if (current === 3) {
       const next: Record<string, string> = {};
       if (!planId) next.plan = t('sales.planRequired');
       if (planId === TRIAL) {
@@ -274,6 +279,10 @@ export default function SalesRegister() {
       goToStep(2);
       return;
     }
+    if (!validateStep(3)) {
+      goToStep(3);
+      return;
+    }
     if (!isTrial && !skipPayment && !(Number(amount) > 0)) {
       setFieldErrors((prev) => ({ ...prev, amount: t('sales.amountInvalid') }));
       return;
@@ -306,9 +315,10 @@ export default function SalesRegister() {
     );
   }
 
-  const step1Ready = Boolean(gymName.trim() && city.trim() && ownerName.trim() && phone.trim() && username.trim() && password && confirm);
-  const step2Ready = Boolean(planId) && (!isTrial || trialDays.trim().length > 0);
-  const step3Ready = isTrial || skipPayment || Number(amount) > 0;
+  const step1Ready = Boolean(gymName.trim() && city.trim() && ownerName.trim());
+  const step2Ready = Boolean(phone.trim() && username.trim() && password && confirm);
+  const step3Ready = Boolean(planId) && (!isTrial || trialDays.trim().length > 0);
+  const step4Ready = isTrial || skipPayment || Number(amount) > 0;
 
   return (
     <TabScreenFrame>
@@ -327,11 +337,18 @@ export default function SalesRegister() {
             <FieldError message={fieldErrors.city} />
             <Label>{t('forms.address')}</Label>
             <Field value={address} onChangeText={setAddress} />
-
-            <Text style={[styles.sectionTitle, styles.sectionGap]}>{t('signup.sectionAccount')}</Text>
             <Label required>{t('sales.ownerName')}</Label>
             <Field value={ownerName} onChangeText={(v) => { setOwnerName(v); clearError('ownerName'); }} autoCapitalize="words" error={Boolean(fieldErrors.ownerName)} />
             <FieldError message={fieldErrors.ownerName} />
+          </>
+        ) : null}
+
+        {step === 2 ? (
+          <>
+            <Text style={styles.sectionTitle}>{t('signup.sectionAccount')}</Text>
+            <Label required>{t('sales.phone')}</Label>
+            <EthiopianPhoneField value={phone} onChangeText={(v) => { setPhone(v); clearError('phone'); }} error={Boolean(fieldErrors.phone)} />
+            <FieldError message={fieldErrors.phone} />
             <Label required>{t('sales.username')}</Label>
             <Field
               value={username}
@@ -359,13 +376,10 @@ export default function SalesRegister() {
             <Label required>{t('sales.confirmPassword')}</Label>
             <Field value={confirm} onChangeText={(v) => { setConfirm(v); clearError('confirm'); }} secureTextEntry autoComplete="off" error={Boolean(fieldErrors.confirm)} />
             <FieldError message={fieldErrors.confirm} />
-            <Label required>{t('sales.phone')}</Label>
-            <EthiopianPhoneField value={phone} onChangeText={(v) => { setPhone(v); clearError('phone'); }} error={Boolean(fieldErrors.phone)} />
-            <FieldError message={fieldErrors.phone} />
           </>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <>
             <Text style={styles.sectionTitle}>{t('sales.stepPlan')}</Text>
             {plans.length === 0 ? <Text style={[styles.hint, { marginBottom: 12 }]}>{t('sales.planOrTrial')}</Text> : null}
@@ -397,7 +411,7 @@ export default function SalesRegister() {
           </>
         ) : null}
 
-        {step === 3 ? (
+        {step === 4 ? (
           <>
             <Text style={styles.sectionTitle}>{t('sales.stepPayment')}</Text>
             {isTrial ? (
@@ -447,11 +461,11 @@ export default function SalesRegister() {
             {step > 1 ? (
               <SecondaryButton label={t('common.back')} onPress={goBack} style={styles.formFooterBtn} />
             ) : null}
-            {step < 3 ? (
+            {step < 4 ? (
               <PrimaryButton
                 label={t('common.continue')}
                 onPress={goNext}
-                disabled={step === 1 ? !step1Ready : !step2Ready}
+                disabled={step === 1 ? !step1Ready : step === 2 ? !step2Ready : !step3Ready}
                 style={styles.formFooterBtn}
               />
             ) : (
@@ -459,7 +473,7 @@ export default function SalesRegister() {
                 label={t('sales.registerGym')}
                 onPress={submit}
                 loading={mutation.isPending}
-                disabled={!step3Ready || mutation.isPending}
+                disabled={!step4Ready || mutation.isPending}
                 style={styles.formFooterBtn}
               />
             )}

@@ -24,6 +24,7 @@ import { timings } from '@/src/theme/motion';
 import { metricDisplayStyle } from '@/src/theme/typography';
 import { formatFriendlyDate } from '@/src/utils/date';
 import { formatEtb } from '@/src/utils/formatMoney';
+import { salesGymMatchesQuery } from '@/src/utils/salesSearch';
 
 type Bucket = 'all' | 'trial' | 'active' | 'due_soon' | 'expired';
 
@@ -105,8 +106,7 @@ export default function SalesDashboard() {
       if (bucket === 'active' && gym.license_bucket !== 'active') return false;
       if (bucket === 'due_soon' && gym.license_bucket !== 'due_soon') return false;
       if (bucket === 'expired' && gym.license_bucket !== 'expired') return false;
-      if (!needle) return true;
-      return `${gym.name} ${gym.city || ''} ${gym.owner_name || ''}`.toLowerCase().includes(needle);
+      return salesGymMatchesQuery(gym, needle);
     });
   }, [data?.gyms, query, bucket]);
 

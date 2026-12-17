@@ -21,6 +21,7 @@ import { useTheme } from '@/src/context/PreferencesContext';
 import { useResponsiveLayout } from '@/src/hooks/useResponsiveLayout';
 import { boundsForCustomRangeFrom, boundsForCustomRangeTo } from '@/src/utils/datePickerBounds';
 import { formatEtb } from '@/src/utils/formatMoney';
+import { salesGymMatchesQuery } from '@/src/utils/salesSearch';
 import { pullRefreshing, useQueryScreenLoading } from '@/src/query/useQueryScreenLoading';
 
 const QUICK_PERIODS = [
@@ -71,8 +72,7 @@ export default function SalesRevenue() {
     const needle = query.trim().toLowerCase();
     return (data?.gyms || []).filter((gym) => {
       if (!allTime && !(Number(gym.first_in_period) > 0 || Number(gym.later_in_period) > 0)) return false;
-      if (!needle) return true;
-      return `${gym.name} ${gym.city || ''} ${gym.owner_name || ''}`.toLowerCase().includes(needle);
+      return salesGymMatchesQuery(gym, needle);
     });
   }, [allTime, data?.gyms, query]);
 
